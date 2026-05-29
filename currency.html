@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Курс валют — Московская Биржа</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>Динамика Казахстанского тенге (KZT)</h1>
+        <p id="live-rate" style="text-align: center;">Загрузка актуального курса валют...</p>
+    </header>
+
+    <main>
+        <div class="calc-block">
+            <div class="calc-field">
+                <label for="input-rub">Российские рубли (RUB)</label>
+                <input type="number" id="input-rub" placeholder="0.00" value="0">
+            </div>
+            <div class="calc-field">
+                <label for="input-kzt">Казахстанские тенге (KZT)</label>
+                <input type="number" id="input-kzt" placeholder="0.00">
+            </div>
+        </div>
+
+        <h3>График курса KZT/RUB за последний месяц:</h3>
+        <p style="font-size: 13px; color: #666666; margin-bottom: 10px;">
+            Нажмите на любой из столбцов, чтобы увидеть точную дату и котировку:
+        </p>
+        
+        <div class="chart-container" id="chart-box" style="gap: 15px;"></div>
+        
+        <div id="chart-status">Загрузка архива котировок за последний месяц...</div>
+    </main>
+    <footer>
+        &copy; Московская биржа 2011 — 2026
+    </footer>
+    <nav class="bottom-nav">
+        <a href="index.html">&#128269; О компании</a>
+        <a href="news.html">&#129534; Новости</a>
+        <a href="currency.html" class="active">&#128181; Курс валют</a>
+        <a href="contacts.html">&#9742; Контакты</a>
+        <a href="video.html">&#127909; Видео</a>
+    </nav>
+
+    <script>
+        let currentKztRate = null;
+        let historicalData = [];
+
+        const inRub = document.getElementById("input-rub");
+        const inKzt = document.getElementById("input-kzt");
+        const liveRateLabel = document.getElementById("live-rate");
+        const chartBox = document.getElementById("chart-box");
+        const chartStatus = document.getElementById("chart-status");
+
+        function formatDateYMD(date) {
+            let year = date.getFullYear();
+            let month = String(date.getMonth() + 1).padStart(2, '0');
+            let day = String(date.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        }
+
+        function formatDisplayDate(dateObj) {
+            return dateObj.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+        }
+
+        function updateCalculator(from = 'rub') {
+            if (!currentKztRate) return;
+            if (from === 'rub') {
+                let rubVal = parseFloat(inRub.value);
+                if (isNaN(rubVal)) { inKzt.value = ""; return; }
+                inKzt.value = (rubVal / currentKztRate).toFixed(2);
+            } else {
+                let kztVal = parseFloat(inKzt.value);
+                if (isNaN(kztVal)) { inRub.value = ""; return; }
+                inRub.value = (kztVal * currentKztRate).toFixed(2);
+            }
+        }
+
+        function renderCustomChart(history, selectedIndex = -1) {
+            chartBox.innerHTML = "";
+            
+            let maxRate = 0;
+            history.forEach(item => {
+                if (item.rate > maxRate) maxRate = item.rate;
+            });
+
+            history.forEach((item, idx) => {
+                let bar = document.createElement("div");
+                bar.className = "bar";
+                if (idx === selectedIndex) {
+                    bar.classList.add("selected");
+                }
+                
+                bar.style.height = (item.rate / maxRate * 85) + "%"; 
+
+                bar.addEventListener("click", () => {
+                    chartStatus.innerHTML = '&#9989; <b>' + formatDisplayDate(item.dateObj) + '</b> — курс 1 KZT = <span style="color:#e31e24; font-weight:bold;">' + item.rate.toFixed(4) + ' ₽</span>';
+                    renderCustomChart(history, idx);
+                });
+
+                chartBox.appendChild(bar);
+            });
+        }
+
+        async function fetchDayRate(dateObj) {
+            const dateStr = formatDateYMD(dateObj);
+            const url = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@' + dateStr + '/v1/currencies/kzt.json';
+            
+            try {
+                const response = await fetch(url);
+                if (!response.ok) return null;
+                const data = await response.json();
+                return {
+                    dateObj: dateObj,
+                    rate: data.kzt.rub
+                };
+            } catch (err) {
+                return null;
+            }
+        }
+
+        async function initPage() {
+            try {
+                const today = new Date();
+                const dayPromises = [];
+
+                for (let i = 29; i >= 0; i--) {
+                    const targetDate = new Date();
+                    targetDate.setDate(today.getDate() - i);
+                    dayPromises.push(fetchDayRate(targetDate));
+                }
+
+                const results = await Promise.all(dayPromises);
+                
+                historicalData = results.filter(item => item !== null);
+
+                if (historicalData.length > 0) {
+                    currentKztRate = historicalData[historicalData.length - 1].rate;
+                    
+                    let updateDate = formatDisplayDate(historicalData[historicalData.length - 1].dateObj);
+                    liveRateLabel.textContent = 'Актуальный курс API: 1 KZT = ' + currentKztRate.toFixed(4) + ' RUB (' + updateDate + ')';
+                    
+                    updateCalculator('rub');
+                    renderCustomChart(historicalData, -1);
+                    chartStatus.textContent = "График успешно построен.";
+                } else {
+                    throw new Error();
+                }
+
+            } catch (err) {
+                liveRateLabel.textContent = "&#10060; Не удалось загрузить историю курсов за 30 дней.";
+                chartStatus.textContent = "Ошибка при чтении цепочки JSON-архивов.";
+            }
+        }
+
+        inRub.addEventListener("input", () => updateCalculator('rub'));
+        inKzt.addEventListener("input", () => updateCalculator('kzt'));
+
+        initPage();
+    </script>
+</body>
+</html>
