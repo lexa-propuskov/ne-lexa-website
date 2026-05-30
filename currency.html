@@ -20,11 +20,11 @@
     <main>
         <div class="calc-block">
             <div class="calc-field">
-                <label for="input-rub">Российские рубли (RUB)</label>
+                <label for="input-rub">Российский рубль (RUB)</label>
                 <input type="number" id="input-rub" placeholder="0.00" value="0">
             </div>
             <div class="calc-field">
-                <label for="input-kzt">Казахстанские тенге (KZT)</label>
+                <label for="input-kzt">Казахстанский тенге (KZT)</label>
                 <input type="number" id="input-kzt" placeholder="0.00">
             </div>
         </div>
@@ -145,7 +145,7 @@
                     currentKztRate = historicalData[historicalData.length - 1].rate;
                     
                     let updateDate = formatDisplayDate(historicalData[historicalData.length - 1].dateObj);
-                    liveRateLabel.textContent = 'Актуальный курс API: 1 KZT = ' + currentKztRate.toFixed(4) + ' RUB (' + updateDate + ')';
+                    liveRateLabel.textContent = 'Актуальный курс: 1 KZT = ' + currentKztRate.toFixed(4) + ' RUB (' + updateDate + ')';
                     
                     updateCalculator('rub');
                     renderCustomChart(historicalData, -1);
